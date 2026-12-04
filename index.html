@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f3f3f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#202020" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<title>計算機</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg: #f3f3f3;
+    --text: #1a1a1a;
+    --sub: #5f5f5f;
+    --key-num: #ffffff;
+    --key-fn: #f9f9f9;
+    --key-press: #e6e6e6;
+    --key-border: #e5e5e5;
+    --eq: #005a9e;
+    --eq-text: #ffffff;
+    --eq-press: #1a6eae;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #202020;
+      --text: #ffffff;
+      --sub: #c5c5c5;
+      --key-num: #3b3b3b;
+      --key-fn: #323232;
+      --key-press: #2a2a2a;
+      --key-border: #2b2b2b;
+      --eq: #4cc2ff;
+      --eq-text: #000000;
+      --eq-press: #47b1e8;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans TC", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .calc {
+    height: 100dvh; max-width: 520px; margin: 0 auto;
+    display: flex; flex-direction: column; padding: 6px;
+  }
+  .screen {
+    flex: 1 1 auto; min-height: 120px;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
+    padding: 12px 10px 14px; overflow: hidden;
+  }
+  .expr {
+    min-height: 1.4em; font-size: 18px; color: var(--sub);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    direction: rtl; text-align: right;
+  }
+  .expr span { direction: ltr; unicode-bidi: embed; }
+  .display {
+    font-size: 64px; font-weight: 600; line-height: 1.15;
+    white-space: nowrap; max-width: 100%; overflow: hidden; text-align: right;
+  }
+  .display.error { font-size: 36px; font-weight: 500; }
+  .keys {
+    flex: 0 0 auto; height: min(66dvh, 620px);
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(6, 1fr); gap: 3px;
+  }
+  .keys button {
+    border: 1px solid var(--key-border); border-radius: 6px;
+    background: var(--key-fn); color: var(--text);
+    font: inherit; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: manipulation; cursor: pointer; transition: background .08s;
+  }
+  .keys button.num { background: var(--key-num); font-size: 24px; font-weight: 600; }
+  .keys button.op { font-size: 26px; }
+  .keys button:active { background: var(--key-press); }
+  .keys button.eq { background: var(--eq); color: var(--eq-text); border-color: var(--eq); font-size: 28px; }
+  .keys button.eq:active { background: var(--eq-press); }
+  .keys button:disabled { opacity: .35; }
+  .keys button svg { width: 22px; height: 22px; }
+  .fn-small { font-size: 18px; font-style: italic; font-family: "Times New Roman", serif; }
+  sup { font-size: .6em; }
+</style>
+</head>
+<body>
+<main class="calc">
+  <section class="screen">
+    <div class="expr" id="expr"><span></span></div>
+    <div class="display" id="display">0</div>
+  </section>
+
+  <section class="keys" id="keys">
+    <button data-action="percent" class="disable-on-error">%</button>
+    <button data-action="ce">CE</button>
+    <button data-action="c">C</button>
+    <button data-action="back" aria-label="退格">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+        <path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/>
+        <path d="M11 9l6 6M17 9l-6 6" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+    <button data-action="inverse" class="fn-small disable-on-error"><span><sup>1</sup>/x</span></button>
+    <button data-action="square" class="fn-small disable-on-error"><span>x<sup>2</sup></span></button>
+    <button data-action="sqrt" class="fn-small disable-on-error"><span><sup>2</sup>√x</span></button>
+    <button data-op="/" class="op disable-on-error">÷</button>
+
+    <button data-digit="7" class="num">7</button>
+    <button data-digit="8" class="num">8</button>
+    <button data-digit="9" class="num">9</button>
+    <button data-op="*" class="op disable-on-error">×</button>
+
+    <button data-digit="4" class="num">4</button>
+    <button data-digit="5" class="num">5</button>
+    <button data-digit="6" class="num">6</button>
+    <button data-op="-" class="op disable-on-error">−</button>
+
+    <button data-digit="1" class="num">1</button>
+    <button data-digit="2" class="num">2</button>
+    <button data-digit="3" class="num">3</button>
+    <button data-op="+" class="op disable-on-error">+</button>
+
+    <button data-action="negate" class="num disable-on-error" style="font-weight:400"><span><sup>+</sup>/<sub>−</sub></span></button>
+    <button data-digit="0" class="num">0</button>
+    <button data-action="dot" class="num disable-on-error">.</button>
+    <button data-action="equals" class="eq">=</button>
+  </section>
+</main>
+
+<script>
+(() => {
+  const displayEl = document.getElementById('display');
+  const exprEl = document.querySelector('#expr span');
+  const SYM = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  const MAX_DIGITS = 16;
+
+  let entry = '0';        // 目前顯示/輸入中的數字（字串）
+  let acc = null;         // 累積值
+  let op = null;          // 待運算的運算子
+  let freshEntry = true;  // 下一個數字是否要取代目前顯示
+  let hasOperand = false; // 運算子之後是否已有新的第二個數字
+  let afterEquals = false;
+  let lastOp = null, lastOperand = null; // 連按 = 時重複上一次運算
+  let exprText = '';
+  let errorMsg = null;
+
+  // ---------- 數字處理 ----------
+  const round = n => (isFinite(n) ? parseFloat(n.toPrecision(15)) : n);
+
+  function numStr(n) {
+    let r = round(n);
+    if (Object.is(r, -0)) r = 0;
+    const abs = Math.abs(r);
+    if (abs !== 0 && (abs >= 1e16 || abs < 1e-12)) {
+      return r.toExponential(10).replace(/\.?0+e/, 'e');
+    }
+    return String(r);
+  }
+
+  function formatDisplay(str) {
+    if (/e/i.test(str)) return str;
+    let sign = '';
+    if (str.startsWith('-')) { sign = '-'; str = str.slice(1); }
+    const dot = str.indexOf('.');
+    const intPart = dot === -1 ? str : str.slice(0, dot);
+    const decPart = dot === -1 ? '' : str.slice(dot);
+    return sign + intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + decPart;
+  }
+  const fmt = n => formatDisplay(numStr(n));
+
+  function calc(a, b, o) {
+    let r;
+    switch (o) {
+      case '+': r = a + b; break;
+      case '-': r = a - b; break;
+      case '*': r = a * b; break;
+      case '/':
+        if (b === 0) { setError(a === 0 ? '結果未定義' : '無法除以零'); return NaN; }
+        r = a / b; break;
+    }
+    if (!isFinite(r)) { setError('溢位'); return NaN; }
+    return r; // 內部保留完整精度，只在顯示時四捨五入
+  }
+
+  function setError(msg) { errorMsg = msg; }
+
+  function clearAll() {
+    entry = '0'; acc = null; op = null; freshEntry = true; hasOperand = false;
+    afterEquals = false; lastOp = null; lastOperand = null; exprText = ''; errorMsg = null;
+  }
+
+  // ---------- 按鍵動作 ----------
+  function inputDigit(d) {
+    if (errorMsg) clearAll();
+    if (afterEquals) { clearAll(); }
+    if (freshEntry) {
+      entry = d; freshEntry = false;
+    } else {
+      if (entry.replace(/[-.]/g, '').length >= MAX_DIGITS) return;
+      entry = entry === '0' ? d : entry === '-0' ? '-' + d : entry + d;
+    }
+    hasOperand = true;
+  }
+
+  function inputDot() {
+    if (afterEquals) clearAll();
+    if (freshEntry) { entry = '0.'; freshEntry = false; }
+    else if (!entry.includes('.')) entry += '.';
+    hasOperand = true;
+  }
+
+  function setOp(o) {
+    const cur = parseFloat(entry);
+    if (op !== null && hasOperand) {
+      const r = calc(acc, cur, op);
+      if (errorMsg) { exprText = `${fmt(acc)} ${SYM[op]} ${fmt(cur)} =`; return; }
+      acc = r; entry = String(r);
+    } else if (op === null) {
+      acc = cur;
+    }
+    op = o; freshEntry = true; hasOperand = false; afterEquals = false;
+    exprText = `${fmt(acc)} ${SYM[o]}`;
+  }
+
+  function equals() {
+    if (errorMsg) { clearAll(); return; }
+    const cur = parseFloat(entry);
+    if (op !== null) {
+      const b = hasOperand ? cur : acc;
+      const r = calc(acc, b, op);
+      exprText = `${fmt(acc)} ${SYM[op]} ${fmt(b)} =`;
+      if (errorMsg) return;
+      lastOp = op; lastOperand = b;
+      entry = String(r); acc = null; op = null;
+    } else if (afterEquals && lastOp) {
+      const r = calc(cur, lastOperand, lastOp);
+      exprText = `${fmt(cur)} ${SYM[lastOp]} ${fmt(lastOperand)} =`;
+      if (errorMsg) return;
+      entry = String(r);
+    } else {
+      exprText = `${fmt(cur)} =`;
+    }
+    afterEquals = true; freshEntry = true; hasOperand = false;
+  }
+
+  function unary(kind) {
+    const cur = parseFloat(entry);
+    let r, label;
+    if (kind === 'inverse') {
+      label = `1/(${fmt(cur)})`;
+      if (cur === 0) { setError('無法除以零'); exprText = label; return; }
+      r = 1 / cur;
+    } else if (kind === 'square') {
+      label = `sqr(${fmt(cur)})`; r = cur * cur;
+    } else {
+      label = `√(${fmt(cur)})`;
+      if (cur < 0) { setError('輸入無效'); exprText = label; return; }
+      r = Math.sqrt(cur);
+    }
+    if (!isFinite(r)) { setError('溢位'); return; }
+    entry = String(r);
+    exprText = op !== null ? `${fmt(acc)} ${SYM[op]} ${label}` : label;
+    if (afterEquals) { afterEquals = false; acc = null; }
+    freshEntry = true; hasOperand = true;
+  }
+
+  function percent() {
+    const cur = parseFloat(entry);
+    let r;
+    if (op === '+' || op === '-') r = acc * cur / 100;
+    else r = cur / 100;
+    entry = String(r);
+    if (op !== null) exprText = `${fmt(acc)} ${SYM[op]} ${fmt(r)}`;
+    else exprText = fmt(r);
+    if (afterEquals) afterEquals = false;
+    freshEntry = true; hasOperand = true;
+  }
+
+  function negate() {
+    if (parseFloat(entry) === 0 && !entry.includes('.')) return;
+    entry = entry.startsWith('-') ? entry.slice(1) : '-' + entry;
+    if (afterEquals) { exprText = `negate(${fmt(-parseFloat(entry))})`; afterEquals = false; acc = null; }
+    hasOperand = true;
+  }
+
+  function clearEntry() {
+    if (errorMsg || afterEquals) { clearAll(); return; }
+    entry = '0'; freshEntry = true; hasOperand = op !== null;
+  }
+
+  function backspace() {
+    if (errorMsg) { clearAll(); return; }
+    if (afterEquals) { exprText = ''; return; }
+    if (freshEntry) return;
+    entry = entry.slice(0, -1);
+    if (entry === '' || entry === '-' || entry === '-0') { entry = '0'; }
+  }
+
+  // ---------- 畫面更新 ----------
+  function fitDisplay() {
+    displayEl.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(displayEl).fontSize);
+    let size = base;
+    while (displayEl.scrollWidth > displayEl.clientWidth && size > 18) {
+      size -= 2;
+      displayEl.style.fontSize = size + 'px';
+    }
+  }
+
+  function render() {
+    if (errorMsg) {
+      displayEl.textContent = errorMsg;
+      displayEl.classList.add('error');
+    } else {
+      displayEl.textContent = formatDisplay(freshEntry ? numStr(parseFloat(entry)) : entry);
+      displayEl.classList.remove('error');
+    }
+    exprEl.textContent = exprText;
+    document.querySelectorAll('.disable-on-error').forEach(b => b.disabled = !!errorMsg);
+    fitDisplay();
+  }
+
+  function handle(btn) {
+    const { digit, op: o, action } = btn.dataset;
+    if (digit !== undefined) inputDigit(digit);
+    else if (o) setOp(o);
+    else switch (action) {
+      case 'dot': inputDot(); break;
+      case 'equals': equals(); break;
+      case 'c': clearAll(); break;
+      case 'ce': clearEntry(); break;
+      case 'back': backspace(); break;
+      case 'percent': percent(); break;
+      case 'negate': negate(); break;
+      case 'inverse': case 'square': case 'sqrt': unary(action); break;
+    }
+    render();
+  }
+
+  document.getElementById('keys').addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    try { navigator.vibrate && navigator.vibrate(8); } catch (_) {}
+    handle(btn);
+  });
+
+  // 實體鍵盤支援（在電腦上測試時方便）
+  const keyMap = {
+    Enter: '[data-action="equals"]', '=': '[data-action="equals"]',
+    Backspace: '[data-action="back"]', Escape: '[data-action="c"]', Delete: '[data-action="ce"]',
+    '.': '[data-action="dot"]', ',': '[data-action="dot"]', '%': '[data-action="percent"]',
+    '+': '[data-op="+"]', '-': '[data-op="-"]', '*': '[data-op="*"]', '/': '[data-op="/"]',
+  };
+  document.addEventListener('keydown', e => {
+    let sel = /^[0-9]$/.test(e.key) ? `[data-digit="${e.key}"]` : keyMap[e.key];
+    if (!sel) return;
+    e.preventDefault();
+    const btn = document.querySelector(sel);
+    if (btn && !btn.disabled) handle(btn);
+  });
+
+  window.addEventListener('resize', fitDisplay);
+  render();
+
+  // 註冊 service worker（讓它可以安裝與離線使用）
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>
